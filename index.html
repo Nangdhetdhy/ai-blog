@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Blog Generator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f9f8f6;
+    --card: #ffffff;
+    --border: #e5e3dc;
+    --text: #1a1a18;
+    --muted: #6b6b65;
+    --accent: #5b4fcf;
+    --accent-light: #eeecfd;
+    --green: #1d9e75;
+    --green-light: #e1f5ee;
+    --red: #e24b4a;
+    --radius: 10px;
+    --shadow: 0 1px 4px rgba(0,0,0,0.07);
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* HEADER */
+  header { background: var(--card); border-bottom: 1px solid var(--border); padding: 16px 24px; display: flex; align-items: center; gap: 12px; }
+  .logo { width: 32px; height: 32px; background: var(--accent); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+  .logo svg { width: 18px; height: 18px; fill: white; }
+  header h1 { font-size: 18px; font-weight: 600; }
+  header span { font-size: 13px; color: var(--muted); margin-left: auto; background: var(--green-light); color: var(--green); padding: 3px 10px; border-radius: 20px; font-weight: 500; }
+
+  /* LAYOUT */
+  .layout { display: grid; grid-template-columns: 340px 1fr; gap: 0; height: calc(100vh - 57px); }
+
+  /* SIDEBAR */
+  .sidebar { background: var(--card); border-right: 1px solid var(--border); overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .sidebar h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+  label { font-size: 14px; font-weight: 500; display: block; margin-bottom: 6px; }
+  input, select, textarea {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--border);
+    border-radius: var(--radius); font-size: 14px; background: var(--bg);
+    color: var(--text); outline: none; transition: border 0.2s;
+    font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field small { font-size: 12px; color: var(--muted); }
+
+  /* TOPICS */
+  .topics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .topic-btn {
+    padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg); cursor: pointer; font-size: 13px; text-align: left;
+    transition: all 0.15s; color: var(--text);
+  }
+  .topic-btn:hover { border-color: var(--accent); background: var(--accent-light); }
+  .topic-btn.active { border-color: var(--accent); background: var(--accent-light); color: var(--accent); font-weight: 500; }
+
+  /* GENERATE BUTTON */
+  .btn-generate {
+    width: 100%; padding: 12px; background: var(--accent); color: white;
+    border: none; border-radius: var(--radius); font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: opacity 0.2s; display: flex; align-items: center;
+    justify-content: center; gap: 8px;
+  }
+  .btn-generate:hover { opacity: 0.9; }
+  .btn-generate:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .schedule-info {
+    background: var(--accent-light); border: 1px solid #c9c4f5; border-radius: var(--radius);
+    padding: 12px; font-size: 13px; color: var(--accent);
+  }
+  .schedule-info strong { display: block; margin-bottom: 4px; font-size: 14px; }
+
+  /* MAIN CONTENT */
+  .main { overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+
+  /* EMPTY STATE */
+  .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 12px; color: var(--muted); text-align: center; }
+  .empty svg { opacity: 0.25; }
+  .empty h3 { font-size: 18px; font-weight: 500; color: var(--text); }
+  .empty p { font-size: 14px; max-width: 300px; }
+
+  /* ARTICLE CARD */
+  .article-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden; box-shadow: var(--shadow);
+  }
+  .card-header {
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+  .card-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .badge {
+    font-size: 12px; padding: 3px 10px; border-radius: 20px; font-weight: 500;
+  }
+  .badge-topic { background: var(--accent-light); color: var(--accent); }
+  .badge-date { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
+  .badge-status { background: var(--green-light); color: var(--green); }
+  .card-actions { display: flex; gap: 8px; }
+  .btn-sm {
+    padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 500;
+    cursor: pointer; border: 1px solid var(--border); background: var(--bg);
+    color: var(--text); transition: all 0.15s;
+  }
+  .btn-sm:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+  .btn-publish { background: var(--green); color: white; border-color: var(--green); }
+  .btn-publish:hover { background: #0f6e56; color: white; border-color: #0f6e56; }
+
+  .card-body { padding: 20px; }
+  .article-title { font-size: 22px; font-weight: 700; line-height: 1.35; margin-bottom: 12px; }
+  .article-meta-row { display: flex; gap: 16px; margin-bottom: 16px; font-size: 13px; color: var(--muted); }
+  .article-excerpt { font-size: 15px; line-height: 1.7; color: var(--muted); margin-bottom: 16px; }
+  .article-content { font-size: 15px; line-height: 1.8; }
+  .article-content h2 { font-size: 18px; font-weight: 600; margin: 20px 0 10px; }
+  .article-content h3 { font-size: 16px; font-weight: 600; margin: 16px 0 8px; }
+  .article-content p { margin-bottom: 12px; }
+  .article-content ul, .article-content ol { margin: 10px 0 10px 20px; }
+  .article-content li { margin-bottom: 6px; }
+
+  /* SEO BOX */
+  .seo-box {
+    margin-top: 16px; padding: 14px; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 8px;
+  }
+  .seo-box h4 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 10px; }
+  .seo-row { display: flex; gap: 8px; margin-bottom: 6px; font-size: 13px; }
+  .seo-label { font-weight: 600; min-width: 80px; color: var(--muted); }
+  .seo-value { color: var(--text); }
+  .keywords { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .keyword { background: var(--accent-light); color: var(--accent); padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+
+  /* LOADING */
+  .loading-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 32px; text-align: center; color: var(--muted);
+  }
+  .spinner {
+    width: 36px; height: 36px; border: 3px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin 0.8s linear infinite; margin: 0 auto 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* HISTORY */
+  .history-item {
+    display: flex; align-items: center; gap: 10px; padding: 10px;
+    border-radius: 8px; cursor: pointer; font-size: 13px;
+    transition: background 0.15s;
+  }
+  .history-item:hover { background: var(--bg); }
+  .history-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+  .history-title { font-weight: 500; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .history-date { color: var(--muted); font-size: 12px; }
+
+  @media (max-width: 768px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { height: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+  </div>
+  <h1>AI Blog Generator</h1>
+  <span>● Aktif</span>
+</header>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div>
+      <h2>Pengaturan Konten</h2>
+    </div>
+
+    <div class="field">
+      <label>Nama Blog / Niche</label>
+      <input type="text" id="blog-name" placeholder="contoh: TechIndo, HealthyLife..." value="TechIndo">
+    </div>
+
+    <div class="field">
+      <label>Topik Artikel</label>
+      <div class="topics-grid" id="topics-grid">
+        <button class="topic-btn active" onclick="selectTopic(this, 'Teknologi & AI')">🤖 Teknologi & AI</button>
+        <button class="topic-btn" onclick="selectTopic(this, 'Kesehatan')">💪 Kesehatan</button>
+        <button class="topic-btn" onclick="selectTopic(this, 'Bisnis Online')">💼 Bisnis Online</button>
+        <button class="topic-btn" onclick="selectTopic(this, 'Gaya Hidup')">🌿 Gaya Hidup</button>
+        <button class="topic-btn" onclick="selectTopic(this, 'Keuangan')">💰 Keuangan</button>
+        <button class="topic-btn" onclick="selectTopic(this, 'Pendidikan')">📚 Pendidikan</button>
+      </div>
+      <small>Atau ketik topik sendiri:</small>
+      <input type="text" id="custom-topic" placeholder="Topik kustom..." style="margin-top:6px">
+    </div>
+
+    <div class="field">
+      <label>Gaya Penulisan</label>
+      <select id="tone">
+        <option value="informatif dan mudah dipahami">Informatif & Mudah Dipahami</option>
+        <option value="profesional dan akademis">Profesional & Akademis</option>
+        <option value="santai dan conversational">Santai & Conversational</option>
+        <option value="inspiratif dan motivatif">Inspiratif & Motivatif</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Target Pembaca</label>
+      <input type="text" id="audience" placeholder="contoh: pemula, profesional, ibu rumah tangga..." value="pemula hingga menengah">
+    </div>
+
+    <div class="field">
+      <label>Panjang Artikel</label>
+      <select id="length">
+        <option value="pendek (500 kata)">Pendek (~500 kata)</option>
+        <option value="sedang (800 kata)" selected>Sedang (~800 kata)</option>
+        <option value="panjang (1200 kata)">Panjang (~1200 kata)</option>
+      </select>
+    </div>
+
+    <button class="btn-generate" id="gen-btn" onclick="generateArticle()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+      Generate Artikel Sekarang
+    </button>
+
+    <div class="schedule-info">
+      <strong>⏰ Jadwal Otomatis</strong>
+      Sistem akan generate & publish artikel baru setiap hari pukul <b>07:00 WIB</b> secara otomatis.
+    </div>
+
+    <div id="history-section" style="display:none">
+      <h2>Riwayat Artikel</h2>
+      <div id="history-list"></div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main" id="main">
+    <div class="empty" id="empty-state">
+      <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        <line x1="16" y1="13" x2="8" y2="13"/>
+        <line x1="16" y1="17" x2="8" y2="17"/>
+        <polyline points="10 9 9 9 8 9"/>
+      </svg>
+      <h3>Siap Generate Artikel!</h3>
+      <p>Pilih topik dan klik "Generate Artikel" untuk membuat konten blog berkualitas tinggi dengan AI.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+let selectedTopic = 'Teknologi & AI';
+let articles = [];
+
+function selectTopic(btn, topic) {
+  document.querySelectorAll('.topic-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedTopic = topic;
+  document.getElementById('custom-topic').value = '';
+}
+
+function getTopic() {
+  const custom = document.getElementById('custom-topic').value.trim();
+  return custom || selectedTopic;
+}
+
+function getTodayDate() {
+  return new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+async function generateArticle() {
+  const btn = document.getElementById('gen-btn');
+  btn.disabled = true;
+  btn.innerHTML = `<div class="spinner" style="width:20px;height:20px;border-width:2px;margin:0"></div> Sedang generate...`;
+
+  const blogName = document.getElementById('blog-name').value || 'Blog Kami';
+  const topic = getTopic();
+  const tone = document.getElementById('tone').value;
+  const audience = document.getElementById('audience').value;
+  const length = document.getElementById('length').value;
+
+  // Show empty state removal
+  document.getElementById('empty-state').style.display = 'none';
+
+  // Add loading card
+  const loadingId = 'loading-' + Date.now();
+  const loadingDiv = document.createElement('div');
+  loadingDiv.id = loadingId;
+  loadingDiv.className = 'loading-card';
+  loadingDiv.innerHTML = `
+    <div class="spinner"></div>
+    <p style="font-weight:500;color:var(--text)">Membuat artikel tentang "${topic}"...</p>
+    <p style="font-size:13px;margin-top:6px">AI sedang menulis konten berkualitas untuk Anda</p>
+  `;
+  document.getElementById('main').appendChild(loadingDiv);
+
+  const prompt = `Kamu adalah penulis blog profesional untuk "${blogName}".
+
+Buat artikel blog ${length} dalam Bahasa Indonesia tentang topik: "${topic}"
+
+Ketentuan:
+- Gaya penulisan: ${tone}
+- Target pembaca: ${audience}
+- Sertakan judul menarik (H1)
+- Sertakan beberapa sub-judul (H2/H3)
+- Konten informatif, orisinal, dan bermanfaat
+- Optimasi untuk SEO
+
+Setelah artikel, tambahkan bagian SEO INFO dengan format PERSIS seperti ini:
+---SEO---
+META_TITLE: [judul SEO maks 60 karakter]
+META_DESC: [deskripsi SEO maks 160 karakter]
+KEYWORDS: [5-7 kata kunci dipisah koma]
+---END SEO---`;
+
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1500,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+
+    const data = await response.json();
+    const fullText = data.content.map(i => i.text || '').join('');
+
+    // Parse SEO
+    let articleText = fullText;
+    let seoData = { title: '', desc: '', keywords: [] };
+
+    const seoMatch = fullText.match(/---SEO---([\s\S]*?)---END SEO---/);
+    if (seoMatch) {
+      const seoBlock = seoMatch[1];
+      articleText = fullText.replace(/---SEO---[\s\S]*?---END SEO---/, '').trim();
+      const titleMatch = seoBlock.match(/META_TITLE:\s*(.+)/);
+      const descMatch = seoBlock.match(/META_DESC:\s*(.+)/);
+      const kwMatch = seoBlock.match(/KEYWORDS:\s*(.+)/);
+      if (titleMatch) seoData.title = titleMatch[1].trim();
+      if (descMatch) seoData.desc = descMatch[1].trim();
+      if (kwMatch) seoData.keywords = kwMatch[1].split(',').map(k => k.trim());
+    }
+
+    // Extract title from article
+    const titleMatch = articleText.match(/^#\s+(.+)/m);
+    const articleTitle = titleMatch ? titleMatch[1] : `Artikel tentang ${topic}`;
+    const contentBody = articleText.replace(/^#\s+.+\n?/m, '').trim();
+
+    // Convert markdown to HTML
+    const htmlContent = markdownToHtml(contentBody);
+
+    // Remove loading
+    document.getElementById(loadingId).remove();
+
+    // Create article object
+    const article = {
+      id: Date.now(),
+      title: articleTitle,
+      topic,
+      date: getTodayDate(),
+      content: htmlContent,
+      seo: seoData,
+      status: 'draft'
+    };
+    articles.unshift(article);
+
+    // Render article
+    renderArticle(article);
+    updateHistory();
+
+  } catch (err) {
+    document.getElementById(loadingId).innerHTML = `
+      <p style="color:var(--red);font-weight:500">Gagal generate artikel</p>
+      <p style="font-size:13px;margin-top:6px">${err.message}</p>
+    `;
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg> Generate Artikel Sekarang`;
+}
+
+function markdownToHtml(md) {
+  return md
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>')
+    .replace(/\n\n/g, '</p><p>')
+    .replace(/^(?!<[h|u|o|l])(.+)$/gm, (m) => m.startsWith('<') ? m : `<p>${m}</p>`)
+    .replace(/<p><\/p>/g, '');
+}
+
+function renderArticle(article) {
+  const card = document.createElement('div');
+  card.className = 'article-card';
+  card.id = 'article-' + article.id;
+
+  const keywords = article.seo.keywords.map(k => `<span class="keyword">${k}</span>`).join('');
+
+  card.innerHTML = `
+    <div class="card-header">
+      <div class="card-meta">
+        <span class="badge badge-topic">${article.topic}</span>
+        <span class="badge badge-date">📅 ${article.date}</span>
+        <span class="badge badge-status" id="status-${article.id}">● Draft</span>
+      </div>
+      <div class="card-actions">
+        <button class="btn-sm" onclick="copyArticle(${article.id})">📋 Copy</button>
+        <button class="btn-sm btn-publish" onclick="publishArticle(${article.id})">🚀 Publish</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <h1 class="article-title">${article.title}</h1>
+      <div class="article-meta-row">
+        <span>✍️ Ditulis oleh AI</span>
+        <span>📖 Estimasi baca: 4 menit</span>
+        <span>🔤 ~800 kata</span>
+      </div>
+      <div class="article-content">${article.content}</div>
+      ${article.seo.title ? `
+      <div class="seo-box">
+        <h4>🔍 Info SEO</h4>
+        <div class="seo-row"><span class="seo-label">Meta Title</span><span class="seo-value">${article.seo.title}</span></div>
+        <div class="seo-row"><span class="seo-label">Meta Desc</span><span class="seo-value">${article.seo.desc}</span></div>
+        <div class="seo-row"><span class="seo-label">Keywords</span><span class="seo-value"><div class="keywords">${keywords}</div></span></div>
+      </div>` : ''}
+    </div>
+  `;
+
+  document.getElementById('main').insertBefore(card, document.getElementById('main').firstChild);
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function publishArticle(id) {
+  const badge = document.getElementById('status-' + id);
+  const article = articles.find(a => a.id === id);
+  if (article && article.status === 'draft') {
+    article.status = 'published';
+    badge.textContent = '● Published';
+    badge.style.background = '#e1f5ee';
+    badge.style.color = '#1d9e75';
+    badge.innerHTML = '✅ Published';
+    updateHistory();
+    // Show toast
+    showToast('Artikel berhasil dipublish! 🎉');
+  }
+}
+
+function copyArticle(id) {
+  const article = articles.find(a => a.id === id);
+  if (article) {
+    const text = article.title + '\n\n' + article.content.replace(/<[^>]+>/g, '');
+    navigator.clipboard.writeText(text).then(() => showToast('Konten disalin! 📋'));
+  }
+}
+
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.style.cssText = 'position:fixed;bottom:24px;right:24px;background:#1a1a18;color:white;padding:12px 20px;border-radius:10px;font-size:14px;z-index:999;animation:fadeIn 0.2s ease';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
+function updateHistory() {
+  const section = document.getElementById('history-section');
+  const list = document.getElementById('history-list');
+  if (articles.length === 0) { section.style.display = 'none'; return; }
+  section.style.display = 'block';
+  list.innerHTML = articles.slice(0, 5).map(a => `
+    <div class="history-item" onclick="document.getElementById('article-${a.id}').scrollIntoView({behavior:'smooth'})">
+      <div class="history-dot" style="${a.status === 'published' ? '' : 'background:var(--muted)'}"></div>
+      <span class="history-title">${a.title}</span>
+      <span class="history-date">${a.date.split(' ').slice(0, 2).join(' ')}</span>
+    </div>
+  `).join('');
+}
+</script>
+</body>
+</html>
